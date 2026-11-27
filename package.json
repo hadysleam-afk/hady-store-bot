@@ -1,0 +1,25 @@
+{
+  "name": "hady-store-bot",
+  "version": "0.1.0",
+  "description": "مساعد متجر على واتساب (WhatsApp store assistant)",
+  "type": "module",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "demo": "node scripts/demo.js",
+    "dev": "node --watch src/server.js",
+    "start:env": "node --env-file=.env src/server.js",
+    "chat": "node scripts/chat.js",
+    "test": "node --test test/*.test.js"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "express": "^4.21.2"
+  },
+  "devDependencies": {
+    "puppeteer": "^25.19.0"
+  },
+  "engines": {
+    "node": ">=22.5"
+  }
+}
