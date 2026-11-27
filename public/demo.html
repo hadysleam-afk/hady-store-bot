@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>معرض الهادى — محاكي واتساب</title>
+<style>
+  * { box-sizing: border-box; margin: 0; font-family: 'Segoe UI', Tahoma, sans-serif; }
+  body { background: #0b141a; display: flex; justify-content: center; align-items: center; gap: 56px; padding: 20px; min-height: 100vh; }
+  .side { color: #e9edef; max-width: 340px; }
+  .side h1 { font-size: 34px; margin-bottom: 14px; }
+  .side p { color: #8696a0; font-size: 17px; line-height: 1.8; }
+  .side .tag { display: inline-block; background: #005c4b; color: #fff; border-radius: 14px; padding: 4px 14px; font-size: 14px; margin-bottom: 16px; }
+  .demo-badge { position: absolute; top: 12px; inset-inline-end: 14px; background: #7f4f24; color: #fff; font-size: 13px; padding: 4px 12px; border-radius: 14px; z-index: 5; }
+  .phone { width: 600px; max-width: 100%; background: #111b21; border-radius: 28px; overflow: hidden; border: 7px solid #1f2c34; position: relative; flex-shrink: 0; }
+  .header { background: #1f2c34; color: #e9edef; padding: 18px 20px; display: flex; align-items: center; gap: 14px; }
+  .avatar { width: 52px; height: 52px; border-radius: 50%; background: #00a884; display: flex; align-items: center; justify-content: center; font-size: 26px; }
+  .header .name { font-weight: 600; font-size: 21px; }
+  .header .status { font-size: 14px; color: #00a884; }
+  .chat { height: 540px; overflow-y: auto; padding: 18px 14px; background: #0b141a url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="60" height="60"%3E%3Ccircle cx="30" cy="30" r="1" fill="%23202c33"/%3E%3C/svg%3E'); }
+  .msg { max-width: 80%; padding: 10px 13px; border-radius: 12px; margin-bottom: 10px; font-size: 18.5px; line-height: 1.6; white-space: pre-wrap; color: #e9edef; }
+  .in  { background: #1f2c34; border-start-start-radius: 0; margin-inline-end: auto; }
+  .out { background: #005c4b; border-start-end-radius: 0; margin-inline-start: auto; }
+  .time { display: block; font-size: 12px; color: #8696a0; text-align: left; margin-top: 4px; }
+  .out .time::after { content: ' ✓✓'; color: #53bdeb; }
+  .composer { display: flex; gap: 10px; padding: 12px; background: #1f2c34; }
+  .composer input { flex: 1; background: #2a3942; border: none; border-radius: 24px; padding: 13px 18px; color: #e9edef; font-size: 18px; outline: none; }
+  .composer button { background: #00a884; border: none; color: #fff; border-radius: 50%; width: 50px; height: 50px; font-size: 21px; cursor: pointer; }
+  .typing { font-size: 14px; color: #8696a0; padding: 3px 14px; display: none; }
+</style>
+</head>
+<body>
+  <div class="side">
+    <span class="tag">مشروع عملاء #1</span>
+    <h1>بوت واتساب للمتاجر 🤖</h1>
+    <p>مساعد ذكي بالعربي يرد على عملائك ٢٤ ساعة: يعرض المنتجات والأسعار، ياخد الطلب ويأكده، ويتابع حالته — ويحوّل لموظف لما يحتاج.</p>
+  </div>
+  <div class="phone">
+    <div class="demo-badge">ديمو توضيحي — محاكاة</div>
+    <div class="header">
+      <div class="avatar">🛍️</div>
+      <div><div class="name">معرض الهادى</div><div class="status">متصل الآن</div></div>
+    </div>
+    <div class="chat" id="chat"></div>
+    <div class="typing" id="typing">معرض الهادى يكتب الآن…</div>
+    <div class="composer">
+      <input id="input" placeholder="اكتب رسالة…" autocomplete="off">
+      <button onclick="send()">➤</button>
+    </div>
+  </div>
+<script>
+const chat = document.getElementById('chat');
+const input = document.getElementById('input');
+const typing = document.getElementById('typing');
+const waId = 'demo-' + Math.floor(Math.random() * 1e6);
+
+function add(text, cls) {
+  const d = document.createElement('div');
+  d.className = 'msg ' + cls;
+  d.textContent = text;
+  const t = document.createElement('span');
+  t.className = 'time';
+  t.textContent = new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+  d.appendChild(t);
+  chat.appendChild(d);
+  // Long messages (e.g. the catalog) scroll to their top so everything is readable.
+  chat.scrollTop = d.offsetHeight > chat.clientHeight ? d.offsetTop - 8 : chat.scrollHeight;
+}
+
+async function send() {
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = '';
+  add(text, 'out');
+  typing.style.display = 'block';
+  const res = await fetch('/demo/message', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ waId, text }),
+  });
+  const data = await res.json();
+  for (const [i, reply] of data.replies.entries()) {
+    await new Promise((r) => setTimeout(r, i === 0 ? 900 : 700)); // typing feel
+    typing.style.display = 'none';
+    add(reply, 'in');
+    typing.style.display = 'block';
+  }
+  typing.style.display = 'none';
+}
+
+input.addEventListener('keydown', (e) => { if (e.key === 'Enter') send(); });
+add('وعليكم السلام ورحمة الله 🌙\nأهلاً بيك في معرض الهادى! أنا مساعدك الذكي، أقدر أساعدك في:\n\n1️⃣ تصفح المنتجات — اكتب "منتجات"\n2️⃣ الطلب — اكتب "اطلب" + اسم المنتج\n3️⃣ متابعة طلبك — اكتب "فين طلبي"\n4️⃣ خدمة العملاء — اكتب "خدمة العملاء"', 'in');
+</script>
+</body>
+</html>
