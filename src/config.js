@@ -12,7 +12,7 @@ export function loadConfig(env = process.env) {
       appSecret: env.WHATSAPP_APP_SECRET || '',
       graphVersion: env.GRAPH_API_VERSION || 'v21.0',
     },
-    storeName: env.STORE_NAME || 'معرض الهادى',
+    storeName: env.STORE_NAME || 'معرض هادي سليم',
     dbPath: env.DB_PATH || 'data/store.db',
     productsFile: env.PRODUCTS_FILE || 'data/products.json',
     ownerWaId: env.OWNER_WAID || '',        // merchant's WhatsApp number (digits, with country code)
