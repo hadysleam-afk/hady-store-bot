@@ -1,75 +1,79 @@
-# مساعد متجر على واتساب (WhatsApp Store Assistant)
+# WhatsApp Store Assistant — Arabic sales bot for an online store
 
-بوت واتساب بالعربي لمتجر: يعرض المنتجات والأسعار، ياخد الطلب (سلة، مخزون، عنوان)، يتابع حالة الطلب، ويحوّل للموظف. بيشتغل **محلياً على جهازك من غير أي حساب**، ولما تحب توصله بواتساب حقيقي بتضيف بيانات Meta في `.env`.
+![Chat simulator](docs/screenshots/chat-demo.png)
 
-## تشغيل على جهازك (محلي، من غير حسابات)
+[![Node.js](https://img.shields.io/badge/Node.js-22.5%2B-339933)](https://nodejs.org/)
+[![Express](https://img.shields.io/badge/Express-4-000000)](https://expressjs.com/)
+[![SQLite](https://img.shields.io/badge/SQLite-built--in-003b57)](https://sqlite.org/)
 
-محتاج Node.js 22.5 أو أحدث.
+A WhatsApp bot for a small store: it shows products and prices, builds the order, takes the address, confirms it, and lets the merchant follow and update the order — with a local chat you can try before connecting any Meta account.
+
+Runs entirely on your own machine. There is no live demo: the bot is meant to be run locally and connected to a WhatsApp Business number.
+
+---
+
+## The problem
+
+A small store selling through WhatsApp answers the same four questions all day — what do you have, how much is it, is it in stock, when will it arrive — and then copies the order into a notebook. Every answer is a chance to lose a sale by replying late.
+
+This bot answers from a real catalogue with real stock, assembles the order in a cart, collects the delivery address, and stores the order where the merchant can see it and move it through shipping. It is deliberately a single small service: SQLite for storage, Express for the webhook, and a Meta adapter that can be switched on when the store is ready.
+
+---
+
+## What it does
+
+- **Product catalogue and prices** from `data/products.json`, with stock kept in SQLite.
+- **Order building** — cart, quantity checks against stock, address capture, confirmation.
+- **Order tracking** for the customer and a merchant view of new orders.
+- **Merchant admin API** — list orders, change an order status, update stock, with a bearer token.
+- **Human handoff** — a customer asking for a person gets flagged for the merchant.
+- **Local chat UI** — a WhatsApp-style page at `localhost:3000` and a terminal chat (`npm run chat`), so the whole flow can be tested without Meta.
+- **Meta Cloud API adapter** — webhook verification, `X-Hub-Signature-256` signature check, duplicate message suppression, and the 24-hour reply window handled honestly.
+- **Optional AI answers** for open questions, off unless a key is configured.
+
+---
+
+## Stack
+
+| Layer | Choice |
+| --- | --- |
+| Server | Node.js 22.5+, Express |
+| Storage | Built-in `node:sqlite` (`data/store.db`) |
+| Channel | Local chat UI; Meta WhatsApp Cloud API adapter for a real number |
+| Tests | `node:test` (16 tests, including signed webhook payloads) |
+
+---
+
+## Run it locally
+
+Requires Node.js 22.5 or newer.
 
 ```bash
 npm install
-npm start                # http://localhost:3000  (شات بشكل واتساب)
-npm run chat             # أو شات في التيرمنال من غير سيرفر
-npm run demo             # محادثة سكريبت جاهزة (والسيرفر شغال)
-npm test                 # الاختبارات (16 اختبار)
+npm start                # http://localhost:3000  (WhatsApp-style chat)
+npm run chat             # chat in the terminal, no server
+npm run demo             # a scripted conversation (server running)
+npm test                 # tests
 ```
 
-البيانات بتتخزن في `data/store.db` (SQLite) وبتفضل بعد إعادة التشغيل. إشعارات الطلبات الجديدة وطلبات خدمة العملاء بتتسجل في `data/notifications.log`.
+Edit `data/products.json` (id, name, price, stock, description) before the first run; after that, stock lives in `data/store.db`.
 
-## منتجاتك
+To connect a real number, copy `.env.example` to `.env`, set `ADAPTER=meta` with `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN` and `OWNER_WAID`, expose the server through a tunnel, and point the Meta webhook at `/webhook`.
 
-عدّل `data/products.json` (id, name, price, stock, desc) **قبل أول تشغيل**. لو غيّرت بعد كده امسح `data/store.db` أو عدّل المخزون من لوحة التاجر.
+---
 
-## لوحة التاجر (API)
+## Author
 
-حط `ADMIN_TOKEN` في `.env` وبعدين:
+**Hady Sleam** — full-stack developer (Node.js, Laravel, SQL).
 
-```bash
-curl -H "Authorization: Bearer $ADMIN_TOKEN" localhost:3000/admin/orders
-curl -XPOST -H "Authorization: Bearer $ADMIN_TOKEN" -H 'content-type: application/json' \
-  -d '{"status":"تم الشحن 🚚"}' localhost:3000/admin/orders/1/status      # بيبعت للعميل رسالة في وضع meta
-curl -XPOST -H "Authorization: Bearer $ADMIN_TOKEN" -H 'content-type: application/json' \
-  -d '{"stock":20}' localhost:3000/admin/products/1/stock
-```
+- GitHub: [@hadysleam-afk](https://github.com/hadysleam-afk)
+- Portfolio: [hady-portfolio.pages.dev](https://hady-portfolio.pages.dev)
 
-## واتساب حقيقي (Meta Cloud API)
+---
 
-1. حساب Meta for Developers + تطبيق Business + رقم واتساب (رقم الاختبار المجاني بيرسل بس لأرقام بتضيفها).
-2. انسخ `.env.example` إلى `.env` وحط `ADAPTER=meta` و`WHATSAPP_TOKEN` و`WHATSAPP_PHONE_NUMBER_ID` و`WHATSAPP_APP_SECRET` و`WHATSAPP_VERIFY_TOKEN` (و`OWNER_WAID` لإشعارات الطلبات).
-3. `npm run start:env` — السيرفر بيرفض يشتغل في وضع meta لو أي واحد ناقص.
-4. افتح نفق عام للسيرفر (مثلاً `cloudflared tunnel --url http://localhost:3000` أو ngrok).
-5. في Meta ← WhatsApp ← Configuration: Callback URL = `https://<النفق>/webhook` و Verify token = نفس `WHATSAPP_VERIFY_TOKEN`، واشترك في `messages`.
+## Honest limits
 
-الـ webhook بيتحقق من توقيع `X-Hub-Signature-256` وبيتجاهل الرسايل المكررة. ملحوظة: الرد على عميل بدأ المحادثة بيشتغل خلال 24 ساعة من رسالته؛ بعدها Meta بتطلب قوالب رسايل معتمدة (غير مدعومة هنا).
-
-## ذكاء اصطناعي (اختياري)
-
-لو حطيت `OPENAI_API_KEY` (أو أي endpoint متوافق عبر `AI_BASE_URL`) الأسئلة المفتوحة (مثلاً "بتشحنوا اسكندرية؟") بيرد عليها موديل بالاعتماد على الكتالوج بس. الطلبات والسلة والمخزون بتفضل بقواعد ثابتة ومش بيلمسها الموديل. من غير مفتاح بيرد برسالة مساعدة ثابتة.
-
-## إيه اللي حقيقي وإيه المحدود
-
-| الجزء | الحالة |
-|---|---|
-| محرك المحادثة العربي (تحيات، منتجات، أسعار، سلة، مخزون، عنوان، تتبع، تحويل لموظف) | حقيقي ومختبر |
-| تخزين الطلبات والسلة والمخزون | حقيقي (SQLite) |
-| ربط واتساب (Meta) | الكود مكتمل ومختبر بمحاكاة payloads Meta وتوقيعها؛ **لم يُجرَّب على حساب Meta حقيقي** |
-| ذكاء اصطناعي للأسئلة المفتوحة | الكود مختبر بـ API وهمي؛ **لم يُجرَّب على مفتاح حقيقي** |
-| الدفع | عند الاستلام فقط، مفيش دفع أونلاين |
-| حالة الطلب | بيغيّرها التاجر من لوحة التاجر |
-| لوحة تحكم بواجهة | مفيش (API فقط) |
-
-الديمو على يوتيوب كان محاكاة للشات؛ النسخة دي هي الشغالة فعلياً.
-
-## هيكل المشروع
-
-```
-src/app.js               Express: webhook + admin + شات محلي
-src/server.js            تشغيل السيرفر
-src/bot/engine.js        محرك المحادثة
-src/bot/ai.js            ذكاء اصطناعي اختياري
-src/store/               SQLite: كتالوج، سلة، طلبات، مخزون
-src/whatsapp/cloudApi.js Meta: إرسال + توقيع + parsing
-src/notify.js            إشعارات التاجر
-data/products.json       منتجاتك
-test/                    16 اختبار
-```
+- The Meta adapter is written and tested against simulated signed payloads, but it has **not** been run against a real WhatsApp Business account.
+- The AI answers are tested against a stub API, not a real key.
+- Payment is cash on delivery only; there is no online payment.
+- The merchant side is an API, not a dashboard UI.
